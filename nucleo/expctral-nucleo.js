@@ -289,7 +289,7 @@ function S(e, t = /* @__PURE__ */ new Map(), n = {}) {
 		let n = b(t.value, e.component);
 		R[U] = t.tick, z[U] = n, B[U] = m[t.mode], V[U * 2] = x(t.inHandle, 0, e.component, t.tick), V[U * 2 + 1] = x(t.inHandle, 1, e.component, n), H[U * 2] = x(t.outHandle, 0, e.component, t.tick), H[U * 2 + 1] = x(t.outHandle, 1, e.component, n), U++;
 	}
-	let ee = {
+	let W = {
 		...e,
 		tracks: r.tracks,
 		clips: D,
@@ -317,7 +317,7 @@ function S(e, t = /* @__PURE__ */ new Map(), n = {}) {
 			keyInHandles: V,
 			keyOutHandles: H
 		},
-		digest: p(ee),
+		digest: p(W),
 		stage: e.stage
 	};
 }
@@ -416,8 +416,49 @@ var M = Object.freeze({
 	"cube",
 	"plane",
 	"torus"
-], P = ["materialOutput", "vfxOutput"], F = /^[0-9a-f]{64}$/, I = (e) => typeof e == "object" && !!e && !Array.isArray(e), L = (e) => typeof e == "string" && e.length > 0;
-function R(e, t) {
+], P = ["materialOutput", "vfxOutput"], F = /^[0-9a-f]{64}$/, I = (e) => typeof e == "object" && !!e && !Array.isArray(e), L = (e) => typeof e == "string" && e.length > 0, R = (e, t) => (n, r) => {
+	e.push({
+		step: t,
+		path: n,
+		message: r
+	});
+}, z = (e, t) => !!t && Object.hasOwn(e.nodes.find((e) => e.id === t.node)?.params ?? {}, t.param), B = [
+	[
+		"seed",
+		Number.isSafeInteger,
+		"seed precisa ser um inteiro"
+	],
+	[
+		"in",
+		Number.isSafeInteger,
+		"in precisa ser um número inteiro de ticks"
+	],
+	[
+		"speed",
+		(e) => typeof e == "number" && Number.isFinite(e) && e > 0,
+		"speed precisa ser um número maior que zero"
+	],
+	[
+		"loop",
+		(e) => [
+			"repeat",
+			"hold",
+			"once"
+		].includes(e),
+		"loop precisa ser repeat, hold ou once"
+	],
+	[
+		"burst",
+		(e) => Number.isSafeInteger(e) && e > 0,
+		"burst precisa ser um número inteiro de ticks maior que zero"
+	],
+	[
+		"bursts",
+		(e) => Array.isArray(e) && e.length > 0 && e.length < 5 && e.every((e) => Number.isSafeInteger(e) && e >= 0),
+		"bursts: de 1 a 4 ticks inteiros"
+	]
+];
+function V(e, t) {
 	let n = [[e, 1]];
 	for (let e = n.pop(); e; e = n.pop()) {
 		let [r, i] = e;
@@ -428,14 +469,8 @@ function R(e, t) {
 	}
 	return !1;
 }
-function z(e, t, n) {
-	let r = n.length, i = (e, t) => {
-		n.push({
-			step: "render",
-			path: e,
-			message: t
-		});
-	};
+function H(e, t, n) {
+	let r = n.length, i = R(n, "render");
 	if (!I(e) || e.v !== 1 || !Array.isArray(e.nodes) || !Array.isArray(e.edges)) return i("/render", "render precisa ser { v: 1, nodes, edges }"), null;
 	if (e.nodes.length > M.renderMaxNodes && i("/render/nodes", `mais de ${M.renderMaxNodes} nós`), e.edges.length > M.renderMaxEdges && i("/render/edges", `mais de ${M.renderMaxEdges} conexões`), n.length > r) return null;
 	let a = /* @__PURE__ */ new Set(), o = !1;
@@ -446,7 +481,7 @@ function z(e, t, n) {
 			a.has(e.id) && i(`${s}/id`, `id repetido: ${e.id}`), a.add(e.id), e.muted !== void 0 && typeof e.muted != "boolean" && i(`${s}/muted`, "muted precisa ser verdadeiro ou falso"), P.includes(e.type) && (o = !0);
 			for (let [r, a] of Object.entries(e.params)) {
 				let o = `${s}/params/${r}`;
-				typeof a == "number" ? Number.isFinite(a) || i(o, "número não finito") : typeof a == "string" ? a.length > M.paramTextMax ? i(o, `texto com mais de ${M.paramTextMax} caracteres`) : a.startsWith("tex:") && !Object.prototype.hasOwnProperty.call(t, a.slice(4)) ? n.push({
+				typeof a == "number" ? Number.isFinite(a) || i(o, "número não finito") : typeof a == "string" ? a.length > M.paramTextMax ? i(o, `texto com mais de ${M.paramTextMax} caracteres`) : a.startsWith("tex:") && !Object.hasOwn(t, a.slice(4)) ? n.push({
 					step: "assets",
 					path: o,
 					message: "imagem referenciada não está em assets"
@@ -469,10 +504,11 @@ function z(e, t, n) {
 			sourceHandle: e.sourceHandle,
 			target: e.target,
 			targetHandle: e.targetHandle
-		}))
+		})),
+		...e.rng === "pcg" ? { rng: "pcg" } : {}
 	};
 }
-function B(e, t) {
+function U(e, t) {
 	let n = {};
 	if (e === void 0) return n;
 	if (!I(e)) return t.push({
@@ -498,15 +534,9 @@ function B(e, t) {
 	}
 	return n;
 }
-function V(e, t) {
+function W(e, t) {
 	if (e === void 0) return;
-	let n = (e, n) => {
-		t.push({
-			step: "schema",
-			path: e,
-			message: n
-		});
-	};
+	let n = R(t, "schema");
 	if (!I(e) || typeof e.mesh != "string" || !N.includes(e.mesh)) n("/stage/mesh", "mesh precisa ser sphere, cube, plane ou torus");
 	else {
 		for (let t of ["focusY", "distance"]) e[t] !== void 0 && !(typeof e[t] == "number" && Number.isFinite(e[t])) && n(`/stage/${t}`, "precisa ser um número finito");
@@ -518,27 +548,22 @@ function V(e, t) {
 		};
 	}
 }
-function H(e, t) {
-	let n = B(e.assets, t), i = V(e.stage, t), a = z(e.render, n, t);
+function ee(e, t) {
+	let n = U(e.assets, t), i = W(e.stage, t), a = H(e.render, n, t);
 	return !a || t.length ? null : {
 		format: r,
 		version: 2,
 		render: a,
 		...i ? { stage: i } : {},
-		...Object.keys(n).length ? { assets: n } : {}
+		...Object.keys(n).length ? { assets: n } : {},
+		...Array.isArray(e.controls) ? { controls: e.controls } : {}
 	};
 }
-function U(e) {
+function te(e) {
 	return typeof e == "bigint" ? e : typeof e == "number" && Number.isSafeInteger(e) || typeof e == "string" && /^-?\d+$/.test(e) ? BigInt(e) : null;
 }
-function ee(e, t, n) {
-	let r = (e, t) => {
-		n.push({
-			step: "composition",
-			path: e,
-			message: t
-		});
-	};
+function ne(e, t, n) {
+	let r = R(n, "composition");
 	if (!I(e)) return r("/composition", "composition precisa ser um objeto"), null;
 	e.version !== 3 && r("/composition/version", "a composição precisa declarar version 3"), L(e.id) || r("/composition/id", "falta o id"), typeof e.name != "string" && r("/composition/name", "falta o nome");
 	for (let t of [
@@ -552,7 +577,7 @@ function ee(e, t, n) {
 		"loopEnd",
 		"duration"
 	].every((e) => Number.isSafeInteger(i[e]) && i[e] >= 0) || r("/composition/sections", "sections precisa de introEnd, loopEnd e duration em ticks inteiros");
-	let a = e.frameRate, s = I(a) ? U(a.numerator) : null, l = I(a) ? U(a.denominator) : null;
+	let a = e.frameRate, s = I(a) ? te(a.numerator) : null, l = I(a) ? te(a.denominator) : null;
 	(s === null || l === null || s <= 0n || l <= 0n) && r("/composition/frameRate", "frameRate precisa de numerator e denominator inteiros positivos");
 	let u = {};
 	if (e.sources !== void 0) {
@@ -563,7 +588,7 @@ function ee(e, t, n) {
 				r(e, "fonte precisa ser { kind: \"graph\", render }");
 				continue;
 			}
-			let o = [], s = z(a.render, t, o);
+			let o = [], s = H(a.render, t, o);
 			for (let t of o) n.push({
 				step: t.step,
 				path: e + t.path,
@@ -572,21 +597,20 @@ function ee(e, t, n) {
 			s && (u[i] = {
 				kind: "graph",
 				render: s,
-				...Array.isArray(a.assets) ? { assets: a.assets.filter(L) } : {}
+				...Array.isArray(a.assets) ? { assets: a.assets.filter(L) } : {},
+				...Array.isArray(a.controls) ? { controls: a.controls } : {}
 			});
 		}
 	}
 	if (Array.isArray(e.clips) && e.clips.forEach((e, t) => {
 		if (!I(e)) return;
-		let n = `/composition/clips/${t}`, i = e.source;
-		if (I(i) && i.sourceId !== void 0 && (i.kind === "effect" ? L(i.sourceId) && Object.prototype.hasOwnProperty.call(u, i.sourceId) || r(`${n}/source/sourceId`, `fonte inexistente: ${String(i.sourceId)}`) : r(`${n}/source/kind`, "só clipe de efeito aponta para uma fonte")), e.seed !== void 0 && !Number.isSafeInteger(e.seed) && r(`${n}/seed`, "seed precisa ser um inteiro"), e.in !== void 0 && !Number.isSafeInteger(e.in) && r(`${n}/in`, "in precisa ser um número inteiro de ticks"), e.speed !== void 0 && !(typeof e.speed == "number" && Number.isFinite(e.speed) && e.speed > 0) && r(`${n}/speed`, "speed precisa ser um número maior que zero"), e.loop !== void 0 && ![
-			"repeat",
-			"hold",
-			"once"
-		].includes(e.loop) && r(`${n}/loop`, "loop precisa ser repeat, hold ou once"), e.burst !== void 0 && !(Number.isSafeInteger(e.burst) && e.burst > 0) && r(`${n}/burst`, "burst precisa ser um número inteiro de ticks maior que zero"), e.events !== void 0) {
-			let t = I(i) && L(i.sourceId) ? u[i.sourceId]?.render : void 0, a = Number.isSafeInteger(e.end) && Number.isSafeInteger(e.start) ? e.end - e.start : null, o = new Set(Object.keys(I(e.curves) ? e.curves : {}).map((e) => C(e)).filter(Boolean).map((e) => `${e.node}.${e.param}`));
-			Array.isArray(e.events) ? e.events.forEach((e, i) => {
-				let s = `${n}/events/${i}`;
+		let n = `/composition/clips/${t}`, i = e.source, a = I(i) && L(i.sourceId) ? u[i.sourceId]?.render : void 0;
+		I(i) && i.sourceId !== void 0 && (i.kind === "effect" ? L(i.sourceId) && Object.hasOwn(u, i.sourceId) || r(`${n}/source/sourceId`, `fonte inexistente: ${String(i.sourceId)}`) : r(`${n}/source/kind`, "só clipe de efeito aponta para uma fonte"));
+		for (let [t, i, a] of B) e[t] !== void 0 && !i(e[t]) && r(`${n}/${t}`, a);
+		if (e.events !== void 0) {
+			let t = Number.isSafeInteger(e.end) && Number.isSafeInteger(e.start) ? e.end - e.start : null, i = new Set(Object.keys(I(e.curves) ? e.curves : {}).map((e) => C(e)).filter(Boolean).map((e) => `${e.node}.${e.param}`));
+			Array.isArray(e.events) ? e.events.forEach((e, o) => {
+				let s = `${n}/events/${o}`;
 				if (!I(e)) {
 					r(s, "evento precisa ser um objeto");
 					return;
@@ -597,39 +621,24 @@ function ee(e, t, n) {
 					"afterStart",
 					"beforeEnd",
 					"percent"
-				].includes(c.space) ? r(`${s}/at`, "at precisa de space: afterStart, beforeEnd ou percent") : (c.space === "percent" ? !(typeof c.value == "number" && c.value >= 0 && c.value <= 100) : !(Number.isSafeInteger(c.value) && c.value >= 0 && (a === null || c.value <= a))) && r(`${s}/at/value`, c.space === "percent" ? "percent vai de 0 a 100" : "instante em ticks inteiros, dentro do clipe"), e.set !== void 0) {
+				].includes(c.space) ? r(`${s}/at`, "at precisa de space: afterStart, beforeEnd ou percent") : (c.space === "percent" ? !(typeof c.value == "number" && c.value >= 0 && c.value <= 100) : !(Number.isSafeInteger(c.value) && c.value >= 0 && (t === null || c.value <= t))) && r(`${s}/at/value`, c.space === "percent" ? "percent vai de 0 a 100" : "instante em ticks inteiros, dentro do clipe"), e.set !== void 0) {
 					if (!I(e.set)) {
 						r(`${s}/set`, "set precisa ser um objeto");
 						return;
 					}
-					if (!t) {
+					if (!a) {
 						r(`${s}/set`, "set só vale em clipe de efeito com fonte embutida");
 						return;
 					}
-					for (let [n, i] of Object.entries(e.set)) {
-						let e = O(n), a = e ? t.nodes.find((t) => t.id === e.node) : void 0;
-						!e || !a || !Object.prototype.hasOwnProperty.call(a.params ?? {}, e.param) ? r(`${s}/set/${n}`, `alvo inexistente na fonte: ${n}`) : o.has(n) && r(`${s}/set/${n}`, `o alvo já é animado por um canal: ${n}`), typeof i != "number" && typeof i != "string" && r(`${s}/set/${n}`, "valor precisa ser número ou texto");
-					}
+					for (let [t, n] of Object.entries(e.set)) z(a, O(t)) ? i.has(t) && r(`${s}/set/${t}`, `o alvo já é animado por um canal: ${t}`) : r(`${s}/set/${t}`, `alvo inexistente na fonte: ${t}`), typeof n != "number" && typeof n != "string" && r(`${s}/set/${t}`, "valor precisa ser número ou texto");
 				}
 			}) : r(`${n}/events`, "events precisa ser uma lista");
 		}
 		for (let t of ["blendIn", "blendOut"]) e[t] !== void 0 && !(Number.isSafeInteger(e[t]) && e[t] >= 0) && r(`${n}/${t}`, `${t} precisa ser um número inteiro de ticks, zero ou mais`);
-		if (Number.isSafeInteger(e.blendIn) && Number.isSafeInteger(e.blendOut) && Number.isSafeInteger(e.start) && Number.isSafeInteger(e.end) && e.blendIn + e.blendOut > e.end - e.start && r(`${n}/blendOut`, "entrada e saída juntas passam da duração do clipe"), I(e.curves)) {
-			let t = I(i) && L(i.sourceId) ? u[i.sourceId]?.render : void 0;
-			for (let i of Object.keys(e.curves)) {
-				if (!i.startsWith("param.")) continue;
-				let e = C(i);
-				if (!e) {
-					r(`${n}/curves/${i}`, "canal de parâmetro precisa ser param.<nó>.<parâmetro>");
-					continue;
-				}
-				if (!t) {
-					r(`${n}/curves/${i}`, "canal de parâmetro só vale em clipe de efeito com fonte embutida");
-					continue;
-				}
-				let a = t.nodes.find((t) => t.id === e.node);
-				a && Object.prototype.hasOwnProperty.call(a.params ?? {}, e.param) || r(`${n}/curves/${i}`, `alvo inexistente na fonte: ${e.node}.${e.param}`);
-			}
+		if (Number.isSafeInteger(e.blendIn) && Number.isSafeInteger(e.blendOut) && Number.isSafeInteger(e.start) && Number.isSafeInteger(e.end) && e.blendIn + e.blendOut > e.end - e.start && r(`${n}/blendOut`, "entrada e saída juntas passam da duração do clipe"), I(e.curves)) for (let t of Object.keys(e.curves)) {
+			if (!t.startsWith("param.")) continue;
+			let e = C(t);
+			e ? a ? z(a, e) || r(`${n}/curves/${t}`, `alvo inexistente na fonte: ${e.node}.${e.param}`) : r(`${n}/curves/${t}`, "canal de parâmetro só vale em clipe de efeito com fonte embutida") : r(`${n}/curves/${t}`, "canal de parâmetro precisa ser param.<nó>.<parâmetro>");
 		}
 	}), n.length || s === null || l === null) return null;
 	let d = {
@@ -644,7 +653,7 @@ function ee(e, t, n) {
 	}
 	return d;
 }
-function te(e) {
+function re(e) {
 	let t = e;
 	if (typeof e == "string") try {
 		t = JSON.parse(e);
@@ -655,7 +664,7 @@ function te(e) {
 			message: e instanceof Error ? e.message : "JSON inválido"
 		}]);
 	}
-	if (R(t, M.maxDepth)) return a([{
+	if (V(t, M.maxDepth)) return a([{
 		step: "depth",
 		path: "",
 		message: `mais de ${M.maxDepth} níveis de aninhamento`
@@ -677,10 +686,10 @@ function te(e) {
 	}]);
 	let n = [];
 	if (t.version === 2) {
-		let e = H(t, n);
+		let e = ee(t, n);
 		return e ? i(e) : a(n);
 	}
-	let o = B(t.assets, n), s = ee(t.composition, o, n);
+	let o = U(t.assets, n), s = ne(t.composition, o, n);
 	return !s || n.length ? a(n) : i({
 		format: r,
 		version: 3,
@@ -688,12 +697,12 @@ function te(e) {
 		...Object.keys(o).length ? { assets: o } : {}
 	});
 }
-var W = "exp-v2-track", G = "exp-v2-clip";
-function K(e, t) {
+var G = "exp-v2-track", K = "exp-v2-clip";
+function q(e, t) {
 	let { durationTicks: n } = t;
 	if (!Number.isSafeInteger(n) || n <= 0) throw RangeError("durationTicks must be a positive integer number of ticks");
 	if (e.version !== 2) throw TypeError("compositionFromV2 expects an .exp v2 package");
-	let r = W, i = G;
+	let r = G, i = K;
 	return {
 		version: 3,
 		id: t.id ?? "exp-v2",
@@ -720,33 +729,33 @@ function K(e, t) {
 	};
 }
 // packages/comp-core/dist/player/session-clock.js
-var ne = 3, q = Object.freeze({ now: () => Date.now() });
-function J(e, t) {
+var ie = 3, J = Object.freeze({ now: () => Date.now() });
+function Y(e, t) {
 	if (!Number.isFinite(e.t0) || !Number.isFinite(t)) throw RangeError("Session t0 and clock reading must be finite milliseconds");
 	let n = t - e.t0;
 	if (n <= 0) return 0;
-	let r = Math.floor(n * ne / 5);
+	let r = Math.floor(n * ie / 5);
 	if (!Number.isSafeInteger(r)) throw RangeError("Session tick exceeds the safe integer range");
 	return r;
 }
-function Y(e, t) {
+function X(e, t) {
 	let n = e + t;
 	if (!Number.isSafeInteger(e) || !Number.isSafeInteger(t) || !Number.isSafeInteger(n)) throw RangeError("Seeds must be safe integers");
 	return n;
 }
 // packages/comp-core/dist/runtime/clock.js
-var X = 1e9, re = 2 ** 53 - 1;
-function Z(e) {
+var Z = 1e9, ae = 2 ** 53 - 1;
+function oe(e) {
 	if (!Number.isFinite(e)) throw RangeError("Elapsed seconds must be finite.");
-	let t = Math.round(e * X);
+	let t = Math.round(e * Z);
 	if (!Number.isSafeInteger(t)) throw RangeError("Elapsed nanoseconds exceed the safe integer range.");
 	return t;
 }
-function Q(e) {
+function se(e) {
 	if (!Number.isSafeInteger(e)) throw RangeError("Runtime clock exceeded the safe Tick range.");
 	return e;
 }
-var ie = class {
+var ce = class {
 	epochTick;
 	elapsedNanoseconds = 0;
 	lastTick;
@@ -760,22 +769,22 @@ var ie = class {
 		return BigInt(this.elapsedNanoseconds);
 	}
 	advanceSeconds(e) {
-		let t = Z(e), n = this.elapsedNanoseconds + t;
-		if (!Number.isSafeInteger(n) || Math.abs(n) > re) throw RangeError("Runtime clock exceeded the safe nanosecond accumulator; synchronize the epoch.");
-		let r = Math.trunc(n / X), i = n - r * X, a = r * 600 + Math.trunc(i * 600 / X), o = Q(this.epochTick + a);
+		let t = oe(e), n = this.elapsedNanoseconds + t;
+		if (!Number.isSafeInteger(n) || Math.abs(n) > ae) throw RangeError("Runtime clock exceeded the safe nanosecond accumulator; synchronize the epoch.");
+		let r = Math.trunc(n / Z), i = n - r * Z, a = r * 600 + Math.trunc(i * 600 / Z), o = se(this.epochTick + a);
 		return this.elapsedNanoseconds = n, this.lastTick = o, this.lastTick;
 	}
 	syncEpoch(e, t) {
-		this.epochTick = e, this.elapsedNanoseconds = Z(t);
-		let n = Math.trunc(this.elapsedNanoseconds / X), r = this.elapsedNanoseconds - n * X;
-		return this.lastTick = Q(e + n * 600 + Math.trunc(r * 600 / X)), this.lastTick;
+		this.epochTick = e, this.elapsedNanoseconds = oe(t);
+		let n = Math.trunc(this.elapsedNanoseconds / Z), r = this.elapsedNanoseconds - n * Z;
+		return this.lastTick = se(e + n * 600 + Math.trunc(r * 600 / Z)), this.lastTick;
 	}
 	reset(e = 0) {
 		this.epochTick = e, this.elapsedNanoseconds = 0, this.lastTick = e;
 	}
 };
 // packages/comp-core/dist/portable/kernel.js
-function ae() {
+function le() {
 	let e = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(8)), t = {}, n = /* @__PURE__ */ new WeakMap();
 	function r(e, t) {
 		return Math.imul((e ^ t) >>> 0, 16777619) >>> 0;
@@ -1018,17 +1027,17 @@ function ae() {
 	};
 }
 // packages/comp-core/dist/evaluator/evaluate.js
-var oe = ae();
-function se(e, t) {
-	oe.evaluateFrame(e, t);
+var ue = le();
+function de(e, t) {
+	ue.evaluateFrame(e, t);
 }
 // packages/comp-core/dist/runtime/session.js
-var ce = class {
+var fe = class {
 	compiled;
 	tick = 0;
 	state = "stopped";
 	previousVisual = 0;
-	clock = new ie();
+	clock = new ce();
 	releaseAt = null;
 	frameBuffer;
 	disposed = !1;
@@ -1086,26 +1095,26 @@ var ce = class {
 	}
 	update(e, t) {
 		if (this.frameBuffer.tick = this.tick, this.frameBuffer.releaseTick = this.releaseAt, this.frameBuffer.crossedMarkers.length = 0, t && this.tick >= e) for (let t of this.compiled.markers) t.tick > e && t.tick <= this.tick && this.frameBuffer.crossedMarkers.push(t.id);
-		se(this.compiled, this.frameBuffer), this.previousVisual = this.frameBuffer.visualDigest;
+		de(this.compiled, this.frameBuffer), this.previousVisual = this.frameBuffer.visualDigest;
 	}
 	assert() {
 		if (this.disposed) throw Error("RuntimeSession disposed");
 	}
 };
-function le(e) {
-	return new ce(e);
+function pe(e) {
+	return new fe(e);
 }
 // packages/comp-core/dist/tracks/buffers.js
-var ue = ae();
-function de(e) {
-	return ue.makeBuffers(e);
+var me = le();
+function he(e) {
+	return me.makeBuffers(e);
 }
-function fe(e, t, n) {
-	ue.evaluateTrackBuffers(e, t, n);
+function ge(e, t, n) {
+	me.evaluateTrackBuffers(e, t, n);
 }
-// packages/comp-core/dist/player/player.js
-var $ = 600, pe = 1e9;
-function me(e) {
+// packages/comp-core/dist/player/layer-driver.js
+var Q = 600, $ = 1e9;
+function _e(e) {
 	let t = 0;
 	for (let n of e.nodes) {
 		if (n.type !== "vfxOutput") continue;
@@ -1114,8 +1123,36 @@ function me(e) {
 	}
 	return t;
 }
-var he = 5 / 3;
-function ge(e, t) {
+function ve(e, t) {
+	if (t < e.resolvedStart || t > e.resolvedEnd) return 0;
+	let n = t - e.resolvedStart, r = e.resolvedEnd - t, i = (e.blendIn ?? 0) > 0 ? Math.min(1, n / e.blendIn) : 1, a = (e.blendOut ?? 0) > 0 ? Math.min(1, r / e.blendOut) : 1;
+	return Math.max(0, Math.min(i, a));
+}
+function ye(e, t) {
+	let n = e.in ?? 0, r = e.speed ?? 1, i = n / Q, a = (t) => ((t - e.resolvedStart) * r + n) / Q;
+	switch (e.loop ?? "repeat") {
+		case "once": {
+			let t = (e.burst ?? 60) * r;
+			return {
+				start: i,
+				end: (n + t) / Q,
+				burst: t / Q
+			};
+		}
+		case "hold": return {
+			start: i,
+			end: t === null ? $ : Math.max(i, a(t)),
+			burst: 0
+		};
+		default: return {
+			start: i,
+			end: a(e.resolvedEnd),
+			burst: 0
+		};
+	}
+}
+var be = (e) => (e?.blendIn ?? 0) > 0 || (e?.blendOut ?? 0) > 0;
+function xe(e, t) {
 	let n = e.curveTables, r = /* @__PURE__ */ new Map();
 	return n.curvePaths.forEach((e, i) => {
 		if (n.curveClipIndices[i] !== t) return;
@@ -1144,42 +1181,74 @@ function ge(e, t) {
 		last: null
 	}));
 }
-function _e(e, t) {
-	if (t < e.resolvedStart || t > e.resolvedEnd) return 0;
-	let n = t - e.resolvedStart, r = e.resolvedEnd - t, i = (e.blendIn ?? 0) > 0 ? Math.min(1, n / e.blendIn) : 1, a = (e.blendOut ?? 0) > 0 ? Math.min(1, r / e.blendOut) : 1;
-	return Math.max(0, Math.min(i, a));
-}
-function ve(e, t) {
-	let n = e.in ?? 0, r = e.speed ?? 1, i = n / $, a = (t) => ((t - e.resolvedStart) * r + n) / $;
-	switch (e.loop ?? "repeat") {
-		case "once": {
-			let t = (e.burst ?? 60) * r;
-			return {
-				start: i,
-				end: (n + t) / $,
-				burst: t / $
-			};
+function Se(e, t, n, r = {}) {
+	let i = e.clips[t];
+	if (!i) throw RangeError(`No clip at index ${t}`);
+	let a = 0;
+	for (let n = 0; n < t; n++) a += 1 + (e.clips[n]?.timeEcho?.count ?? 0);
+	let o = xe(e, t), s = k(i), c = /* @__PURE__ */ new Map(), l = Object.entries((i.overrides ?? {}).params ?? {}).flatMap(([e, t]) => {
+		let n = O(e);
+		return n && (typeof t == "number" || typeof t == "string") && !o.some((e) => e.node === n.node && e.param === n.param) ? [{
+			...n,
+			value: t
+		}] : [];
+	});
+	l.length && (n = {
+		...n,
+		nodes: n.nodes.map((e) => ({
+			...e,
+			params: {
+				...e.params,
+				...Object.fromEntries(l.filter((t) => t.node === e.id).map((e) => [e.param, e.value]))
+			}
+		}))
+	});
+	let u = _e(n), d = l.filter((e) => !s.some((t) => t.set.some((t) => t.node === e.node && t.param === e.param))), f = be(i), p = u, m = u;
+	return {
+		clipIndex: t,
+		cost: u,
+		events: s,
+		setBaseCount(e) {
+			p = e, m = e;
+		},
+		apply(l, h, g, _) {
+			let v = i.in ?? 0, y = i.speed ?? 1;
+			if (r.continuous) g.clock.value = (l.tick + v) / Q, g.emit.start.value = -1e9, g.emit.end.value = $;
+			else {
+				g.clock.value = ((l.localTick - i.resolvedStart) * y + v) / Q;
+				let t = ye(i, l.releaseTick === null ? null : Math.min(l.releaseTick, e.sections.duration));
+				g.emit.start.value = t.start, g.emit.end.value = t.end, g.emit.burst && (g.emit.burst.value = t.burst);
+				let n = g.emit, r = i.bursts;
+				n.burstCount && (n.burstCount.value = r?.length ?? 0) && (n.bursts.value.set(...[
+					0,
+					1,
+					2,
+					3
+				].map((e) => ((r[e] ?? r.at(-1)) * y + v) / Q)), n.burstSpread.value = (i.burst ?? 60) * y / Q);
+			}
+			g.seed.value = X(i.seed ?? 0, _);
+			let b = h.transformInstances[a * 20 + 16], x = ve(i, l.localTick) * (b === void 0 ? 1 : Math.max(0, Math.min(1, b)));
+			if (g.opacity && (g.opacity.value = x), f && u > 0) {
+				let e = Math.round(p * x);
+				e !== m && (m = e, g.setCount(e));
+			}
+			for (let e of o) {
+				let t = l.curveValues, n = e.rgb ? E(t[e.rgb[0]] ?? 0, t[e.rgb[1]] ?? 0, t[e.rgb[2]] ?? 0) : e.scalar >= 0 ? t[e.scalar] ?? 0 : null;
+				n !== null && n !== e.last && (e.last = n, g.setParam(e.node, e.param, n));
+			}
+			for (let e of d) {
+				let t = `${e.node}.${e.param}`;
+				c.get(t) !== e.value && (c.set(t, e.value), g.setParam(e.node, e.param, e.value));
+			}
+			if (s.length) for (let [e, t] of A(s, n, l.localTick)) c.get(e) !== t.value && (c.set(e, t.value), g.setParam(t.node, t.param, t.value));
+			return l.values[t] === 1;
 		}
-		case "hold": return {
-			start: i,
-			end: t === null ? pe : Math.max(i, a(t)),
-			burst: 0
-		};
-		default: return {
-			start: i,
-			end: a(e.resolvedEnd),
-			burst: 0
-		};
-	}
+	};
 }
-function ye(e, t) {
-	let n = e.instanceOf[t];
-	if (n === void 0) return 1;
-	let r = e.buffers.transformInstances[n * 20 + 16];
-	return r === void 0 ? 1 : Math.max(0, Math.min(1, r));
-}
-function be(e) {
-	let t = e.clock ?? q, n = /* @__PURE__ */ new Map(), r = null, i = !1, a = !1, o = 0, s = {
+// packages/comp-core/dist/player/player.js
+var Ce = 5 / 3;
+function we(e) {
+	let t = e.clock ?? J, n = /* @__PURE__ */ new Map(), r = null, i = !1, a = !1, o = 0, s = {
 		t0: 0,
 		seed: 0
 	}, c = 0, l = () => {
@@ -1194,34 +1263,9 @@ function be(e) {
 		}
 	}, f = (t) => {
 		let n = t.runtime.frameBuffer;
-		fe(t.compiled, n, t.buffers);
-		for (let [e, r] of t.layers.entries()) {
-			let i = t.compiled.clips[r.clipIndex];
-			if (!i) continue;
-			r.active = n.values[r.clipIndex] === 1;
-			let a = i.in ?? 0, o = i.speed ?? 1;
-			if (t.continuous) r.layer.clock.value = (n.tick + a) / $, r.layer.emit.start.value = -1e9, r.layer.emit.end.value = pe;
-			else {
-				r.layer.clock.value = ((n.localTick - i.resolvedStart) * o + a) / $;
-				let e = ve(i, n.releaseTick === null ? null : Math.min(n.releaseTick, t.compiled.sections.duration));
-				r.layer.emit.start.value = e.start, r.layer.emit.end.value = e.end, r.layer.emit.burst && (r.layer.emit.burst.value = e.burst);
-			}
-			r.layer.seed.value = Y(i.seed ?? 0, s.seed);
-			let c = _e(i, n.localTick) * ye(t, r.clipIndex);
-			r.layer.opacity && (r.layer.opacity.value = c);
-			let l = t.counts[e];
-			if (l && r.cost > 0 && ((i.blendIn ?? 0) > 0 || (i.blendOut ?? 0) > 0)) {
-				let e = Math.round(l.base * c);
-				e !== l.last && (l.last = e, r.layer.setCount(e));
-			}
-			for (let i of t.params[e] ?? []) {
-				let e = n.curveValues, t = i.rgb ? E(e[i.rgb[0]] ?? 0, e[i.rgb[1]] ?? 0, e[i.rgb[2]] ?? 0) : i.scalar >= 0 ? e[i.scalar] ?? 0 : null;
-				t !== null && t !== i.last && (i.last = t, r.layer.setParam(i.node, i.param, t));
-			}
-			let u = t.events[e];
-			if (u && u.list.length) for (let [e, t] of A(u.list, u.render, n.localTick)) u.sent.get(e) !== t.value && (u.sent.set(e, t.value), r.layer.setParam(t.node, t.param, t.value));
-		}
-		e.renderer.frame(n.tick, t.buffers, t.layers);
+		ge(t.compiled, n, t.buffers), t.layers.forEach((e, r) => {
+			e.active = t.drivers[r].apply(n, t.buffers, e.layer, s.seed);
+		}), e.renderer.frame(n.tick, t.buffers, t.layers);
 	}, p = (e) => {
 		for (let t of [...e]) for (let e of [...n.get(t) ?? []]) e();
 	};
@@ -1229,13 +1273,13 @@ function be(e) {
 		l();
 		let n = ++o, a;
 		if (t.version === 2) {
-			if (!e.v2) throw Error("An .exp v2 package has no duration: provide PlayerOptions.v2");
-			a = K(t, e.v2);
+			if (!e.v2) throw Error(".exp v2 has no duration: set PlayerOptions.v2");
+			a = q(t, e.v2);
 		} else a = t.composition;
 		let s = S(a), u = [];
 		if (t.version === 2 ? u.push({
-			clipIndex: s.clips.findIndex((e) => e.id === G),
-			clipId: G,
+			clipIndex: s.clips.findIndex((e) => e.id === K),
+			clipId: K,
 			render: t.render
 		}) : s.clips.forEach((e, t) => {
 			let n = e.source.kind === "effect" ? e.source.sourceId : void 0;
@@ -1247,7 +1291,7 @@ function be(e) {
 				clipId: String(e.id),
 				render: r.render
 			});
-		}), u.length && !e.layers) throw Error("This package has effect clips: PlayerOptions.layers is required to compile them");
+		}), u.length && !e.layers) throw Error("Effect clips: PlayerOptions.layers is required");
 		let f = [], p = () => {
 			for (let e of f) e.layer.dispose();
 		};
@@ -1257,41 +1301,28 @@ function be(e) {
 				a = await e.layers(r.render, {
 					clipId: r.clipId,
 					assets: t.assets ?? {},
-					...(c?.blendIn ?? 0) > 0 || (c?.blendOut ?? 0) > 0 ? { fade: !0 } : {}
+					...be(c) ? { fade: !0 } : {}
 				});
 			} catch (e) {
 				throw p(), e;
 			}
-			if (n !== o || i) throw a.dispose(), p(), Error("Load superseded by a newer load or by dispose");
+			if (n !== o || i) throw a.dispose(), p(), Error("Load superseded");
 			f.push({
 				clipId: r.clipId,
 				clipIndex: r.clipIndex,
 				active: !1,
 				layer: a,
-				cost: me(r.render)
+				cost: _e(r.render)
 			});
 		}
 		d();
-		let m = le(s), g = [], _ = 0;
-		for (let e of s.clips) g.push(_), _ += 1 + (e.timeEcho?.count ?? 0);
-		let v = h(f), y = new Map(u.map((e) => [e.clipIndex, e.render])), b = f.map((e) => ({
-			list: k(s.clips[e.clipIndex]),
-			render: y.get(e.clipIndex),
-			sent: /* @__PURE__ */ new Map()
-		}));
-		r = {
+		let m = pe(s), g = new Map(u.map((e) => [e.clipIndex, e.render])), _ = f.map((e) => Se(s, e.clipIndex, g.get(e.clipIndex), { continuous: t.version === 2 }));
+		h(f).forEach((e, t) => _[t].setBaseCount(e)), r = {
 			compiled: s,
 			runtime: m,
-			buffers: de(s),
+			buffers: he(s),
 			layers: f,
-			continuous: t.version === 2,
-			params: f.map((e) => ge(s, e.clipIndex)),
-			instanceOf: g,
-			counts: v.map((e) => ({
-				base: e,
-				last: e
-			})),
-			events: b
+			drivers: _
 		}, c = 0, m.seek(0);
 	}
 	function h(t) {
@@ -1330,7 +1361,8 @@ function be(e) {
 			};
 		},
 		release() {
-			u().runtime.release();
+			let e = u(), n = e.runtime.frameBuffer.localTick;
+			e.runtime.seek(n), c = n - Y(s, t.now()), e.runtime.release();
 		},
 		frame(e) {
 			let t = u();
@@ -1353,8 +1385,8 @@ function be(e) {
 		update() {
 			let e = u();
 			if (a) {
-				let n = c + J(s, t.now()), r = n - e.runtime.getTick(), i = e.runtime.frameBuffer.localTick;
-				if (r >= 0 ? e.runtime.stepTick(r) : e.runtime.seek(n), p(e.runtime.frameBuffer.crossedMarkers), r > 0) for (let t of e.events) p(j(t.list, i, e.runtime.frameBuffer.localTick, e.compiled.sections));
+				let n = c + Y(s, t.now()), r = n - e.runtime.getTick(), i = e.runtime.frameBuffer.localTick;
+				if (r >= 0 ? e.runtime.stepTick(r) : e.runtime.seek(n), p(e.runtime.frameBuffer.crossedMarkers), r > 0) for (let t of e.drivers) p(j(t.events, i, e.runtime.frameBuffer.localTick, e.compiled.sections));
 			}
 			return f(e), e.runtime.getTick();
 		},
@@ -1369,13 +1401,13 @@ function be(e) {
 		}
 	};
 }
-function xe(e) {
+function Te(e) {
 	return {
 		ready: !0,
-		value: be(e)
+		value: we(e)
 	};
 }
-function Se(e, t) {
-	return e.t0 + t * he;
+function Ee(e, t) {
+	return e.t0 + t * Ce;
 }
-export { r as EXP_FORMAT, M as EXP_READ_LIMITS, G as V2_CLIP_ID, W as V2_TRACK_ID, K as compositionFromV2, be as createPlayer, n as describeUnavailable, Y as effectiveSeed, t as isReady, xe as preparePlayer, te as readExpPackage, J as sessionTick, Se as sessionTimeOfTick, q as systemClock, e as unavailable };
+export { r as EXP_FORMAT, M as EXP_READ_LIMITS, K as V2_CLIP_ID, G as V2_TRACK_ID, q as compositionFromV2, we as createPlayer, n as describeUnavailable, X as effectiveSeed, t as isReady, Te as preparePlayer, re as readExpPackage, Y as sessionTick, Ee as sessionTimeOfTick, J as systemClock, e as unavailable };
